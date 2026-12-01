@@ -227,6 +227,50 @@
         }
       }
     },
+    "gpt-6.1-terra": {
+      "name": "gpt-6.1-terra",
+      "provider": "openai-compatible",
+      "model": "gpt-6.1-terra",
+      "api_key_env": "OPENAI_API_KEY",
+      "base_url": "https://api.openai.com/v1",
+      "request_options": {
+        "response_format": {
+          "type": "json_object"
+        }
+      },
+      "chat_completion_options": {
+        "max_tokens_parameter": "max_completion_tokens",
+        "reasoning_effort": "none",
+        "supports_temperature": false
+      },
+      "cost_per_1m": {
+        "input": 1,
+        "cached": 0.05,
+        "output": 5
+      }
+    },
+    "gpt-6-luna": {
+      "name": "gpt-6-luna",
+      "provider": "openai-compatible",
+      "model": "gpt-6-luna",
+      "api_key_env": "OPENAI_API_KEY",
+      "base_url": "https://api.openai.com/v1",
+      "request_options": {
+        "response_format": {
+          "type": "json_object"
+        }
+      },
+      "chat_completion_options": {
+        "max_tokens_parameter": "max_completion_tokens",
+        "reasoning_effort": "none",
+        "supports_temperature": false
+      },
+      "cost_per_1m": {
+        "input": 0.1,
+        "cached": 0.01,
+        "output": 0.5
+      }
+    },
     "gpt-5-mini": {
       "name": "gpt-5-mini",
       "provider": "openai-compatible",
@@ -615,8 +659,8 @@
   },
   "recommendations": {
     "resume_extraction_default": {
-      "model": "gpt-4.1-mini",
-      "reason": "11/11 LLM success, highest observed completeness score, and low estimated cost in the 2026-05-12 local-resumes run; rerun latency on stable network before using latency as a deciding factor."
+      "model": "gpt-6-luna",
+      "reason": "OpenAI replacement for gpt-4.1-mini. The May 2026 private-corpus results are recorded under the evaluated model."
     },
     "planner_live_default": {
       "model": "kimi-k2p6-fireworks",

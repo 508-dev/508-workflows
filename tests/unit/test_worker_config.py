@@ -305,13 +305,18 @@ def test_discord_admin_roles_default_is_admin_owner() -> None:
     assert settings.discord_admin_role_names == {"admin", "owner"}
 
 
-def test_resume_model_defaults_to_gpt_4_1_mini() -> None:
+def test_resume_model_defaults_to_luna() -> None:
     settings = WorkerSettings(
         espo_base_url="https://crm.test.com",
         espo_api_key="test-key",
     )
 
-    assert settings.resolved_resume_ai_model == "gpt-4.1-mini"
+    assert settings.openai_model == "gpt-6.1-terra"
+    assert settings.resolved_resume_ai_model == "gpt-6-luna"
+    settings.resume_ai_model = " "
+    assert settings.resolved_resume_ai_model == "gpt-6.1-terra"
+    settings.openai_model = " "
+    assert settings.resolved_resume_ai_model == "gpt-6-luna"
 
 
 def test_resume_provider_uses_specific_credentials_when_configured() -> None:

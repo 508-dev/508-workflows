@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
+from five08.model_catalog import DEFAULT_OPENAI_FALLBACK_MODEL, DEFAULT_OPENAI_MODEL
 from five08.openai_fallback import (
     OpenAICompatibleProvider,
     build_openai_compatible_provider_attempts,
@@ -109,7 +110,7 @@ class Settings(SharedSettings):
     wiki_editing_request_timeout_seconds: float = Field(default=90.0, ge=90.0)
     openai_api_key: str | None = None
     openai_base_url: str | None = None
-    openai_model: str = "gpt-5-mini"
+    openai_model: str = DEFAULT_OPENAI_MODEL
     openai_direct_api_key: str | None = Field(
         default=None,
         validation_alias=AliasChoices(
@@ -124,10 +125,10 @@ class Settings(SharedSettings):
     fireworks_api_key: str | None = None
     openrouter_api_key: str | None = None
     agent_routing_shadow_enabled: bool = False
-    agent_fallback_model: str = "gpt-4.1-mini"
+    agent_fallback_model: str = DEFAULT_OPENAI_FALLBACK_MODEL
     resume_ai_api_key: str | None = None
     resume_ai_base_url: str | None = None
-    resume_ai_model: str = "gpt-4.1-mini"
+    resume_ai_model: str = DEFAULT_OPENAI_FALLBACK_MODEL
     resume_extractor_max_tokens: int = 2000
 
     @field_validator("backend_api_base_url")
@@ -189,7 +190,7 @@ class Settings(SharedSettings):
         """Resolve provider-specific resume model name."""
         candidate = self.resume_ai_model.strip() or self.openai_model.strip()
         if not candidate:
-            candidate = "gpt-4.1-mini"
+            candidate = DEFAULT_OPENAI_FALLBACK_MODEL
         if "/" in candidate:
             return candidate
         base_url = (self.resolved_resume_ai_base_url or "").strip()

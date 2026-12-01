@@ -66,7 +66,7 @@ def test_create_task_requires_confirmation_and_uses_stronger_model() -> None:
     assert response.plan.expires_at is not None
     assert response.plan.expires_at.tzinfo == timezone.utc
     assert response.plan.model_tier == "strong"
-    assert response.plan.model.model == "gpt-4.1-mini"
+    assert response.plan.model.model == "gpt-6-luna"
     assert response.plan.model.source_tier == "built_in_default"
     action = response.plan.actions[0]
     assert action.tool_name == "task_write.create_task"
@@ -2836,7 +2836,7 @@ def test_public_web_planning_loop_uses_only_web_observations() -> None:
     assert response.planner_metadata.intent == "grant_summary"
     assert response.planner_metadata.planner == "live_model"
     assert response.planner_metadata.model_tier == "fast"
-    assert response.planner_metadata.model.model == "gpt-4.1-mini"
+    assert response.planner_metadata.model.model == "gpt-6-luna"
     assert planner.follow_up_context is not None
     assert planner.follow_up_context.context_snippets == []
     assert len(planner.observations) == 1
@@ -3065,7 +3065,7 @@ def test_model_only_answer_is_limited_to_safe_chat_and_never_impersonation() -> 
     assert safe_response.planner_metadata is not None
     assert safe_response.planner_metadata.intent == "general_question"
     assert safe_response.planner_metadata.planner == "live_model"
-    assert safe_response.planner_metadata.model.model == "gpt-4.1-mini"
+    assert safe_response.planner_metadata.model.model == "gpt-6-luna"
     assert "planner_metadata" not in safe_response.model_dump(mode="json")
     assert write_like_response.status == "requires_confirmation"
     assert impersonated_response.status == "denied"

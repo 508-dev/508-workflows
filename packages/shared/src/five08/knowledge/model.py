@@ -21,7 +21,10 @@ from five08.knowledge.models import (
     KnowledgeDiscordMessage,
     KnowledgeEvidence,
 )
-from five08.model_catalog import model_chat_completion_options
+from five08.model_catalog import (
+    DEFAULT_OPENAI_FALLBACK_MODEL,
+    model_chat_completion_options,
+)
 from five08.tls import default_ca_bundle_path
 
 _EXTRACTION_SYSTEM_PROMPT = """You extract reusable organizational knowledge.
@@ -156,7 +159,7 @@ class OpenAICompatibleKnowledgeModel:
         return cls(
             config=AgentModelConfig(
                 openai_model=getattr(
-                    settings, "knowledge_research_model", "gpt-4.1-mini"
+                    settings, "knowledge_research_model", DEFAULT_OPENAI_FALLBACK_MODEL
                 ),
                 openai_base_url=DEFAULT_OPENAI_BASE_URL,
                 openai_api_key=api_key,

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletion
 
+from five08.model_catalog import DEFAULT_OPENAI_MODEL
 from five08.discord_webhook import DiscordWebhookLogger
 from five08.llm import ProviderModel
 from five08.skills import normalize_skill, normalize_skill_list
@@ -760,7 +761,7 @@ def rerank_shortlisted_candidates(
     candidates: list[dict[str, Any]],
     api_key: str | None,
     base_url: str | None = None,
-    model: str = "gpt-5-mini",
+    model: str = DEFAULT_OPENAI_MODEL,
 ) -> list[CandidateRerankResult]:
     """Run an LLM rerank pass over an already filtered shortlist."""
     if not api_key or len(candidates) < 2:
@@ -858,7 +859,7 @@ def extract_job_requirements(
     *,
     api_key: str | None,
     base_url: str | None = None,
-    model: str = "gpt-5-mini",
+    model: str = DEFAULT_OPENAI_MODEL,
     webhook_url: str | None = None,
 ) -> JobRequirements:
     """Extract structured job requirements from a posting using OpenAI.

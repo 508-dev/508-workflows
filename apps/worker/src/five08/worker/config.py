@@ -7,6 +7,7 @@ from typing import Final
 
 from pydantic import AliasChoices, Field, PrivateAttr, field_validator, model_validator
 
+from five08.model_catalog import DEFAULT_OPENAI_FALLBACK_MODEL, DEFAULT_OPENAI_MODEL
 from five08.openai_fallback import (
     OpenAICompatibleProvider,
     build_openai_compatible_provider_attempts,
@@ -67,7 +68,7 @@ class WorkerSettings(SharedSettings):
 
     openai_api_key: str | None = None
     openai_base_url: str | None = None
-    openai_model: str = "gpt-5-mini"
+    openai_model: str = DEFAULT_OPENAI_MODEL
     openai_direct_api_key: str | None = Field(
         default=None,
         validation_alias=AliasChoices(
@@ -79,7 +80,9 @@ class WorkerSettings(SharedSettings):
     )
     openai_direct_base_url: str | None = None
     openai_direct_model: str | None = None
-    knowledge_research_model: str = Field(default="gpt-4.1-mini", min_length=1)
+    knowledge_research_model: str = Field(
+        default=DEFAULT_OPENAI_FALLBACK_MODEL, min_length=1
+    )
     fireworks_api_key: str | None = None
     openrouter_api_key: str | None = None
     # OMP authoring is intentionally remote-only. The worker must never exec
@@ -91,7 +94,7 @@ class WorkerSettings(SharedSettings):
     wiki_omp_sandbox_url: str = ""
     wiki_omp_sandbox_token: str | None = None
     wiki_omp_sandbox_protocol_version: str = "v1"
-    wiki_omp_model: str = "openrouter/openai/gpt-5-mini"
+    wiki_omp_model: str = f"openrouter/openai/{DEFAULT_OPENAI_MODEL}"
     wiki_omp_thinking: str = "medium"
     wiki_omp_authoring_timeout_seconds: float = Field(default=300.0, gt=0)
     wiki_omp_sandbox_run_timeout_seconds: float = Field(
@@ -99,7 +102,7 @@ class WorkerSettings(SharedSettings):
     )
     wiki_omp_startup_timeout_seconds: float = Field(default=30.0, gt=0)
     agent_planner_model: str = "accounts/fireworks/models/kimi-k2p6"
-    agent_fallback_model: str = "gpt-4.1-mini"
+    agent_fallback_model: str = DEFAULT_OPENAI_FALLBACK_MODEL
     agent_structured_planner_enabled: bool = True
     agent_structured_planner_timeout_seconds: float = 6.0
     agent_intent_normalizer_enabled: bool = True
@@ -119,7 +122,7 @@ class WorkerSettings(SharedSettings):
     job_lead_classifier_timeout_seconds: float = Field(default=8.0, gt=0)
     resume_ai_api_key: str | None = None
     resume_ai_base_url: str | None = None
-    resume_ai_model: str = "gpt-4.1-mini"
+    resume_ai_model: str = DEFAULT_OPENAI_FALLBACK_MODEL
     resume_extractor_max_tokens: int = 2000
     resume_extractor_version: str = "v1"
     max_file_size_mb: int = 10
@@ -491,11 +494,11 @@ class WorkerSettings(SharedSettings):
     @property
     def resolved_resume_ai_model(self) -> str:
         """Resolve provider-specific resume model name (e.g. OpenRouter prefixes)."""
-        candidate = self.resume_ai_model.strip()
-        if not candidate:
-            candidate = self.openai_model.strip()
-        if not candidate:
-            return "gpt-4.1-mini"
+        candidate = (
+            self.resume_ai_model.strip()
+            or self.openai_model.strip()
+            or DEFAULT_OPENAI_FALLBACK_MODEL
+        )
 
         # Keep explicit provider prefixes intact.
         if "/" in candidate:

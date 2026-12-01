@@ -77,6 +77,28 @@
         "verbosity": true
       }
     },
+    "gpt-6.1-terra": {
+      "name": "gpt-6.1-terra",
+      "provider": "openai-compatible",
+      "model": "gpt-6.1-terra",
+      "request_options": {
+        "temperature": false,
+        "response_format": true,
+        "reasoning_effort": true,
+        "verbosity": false
+      }
+    },
+    "gpt-6-luna": {
+      "name": "gpt-6-luna",
+      "provider": "openai-compatible",
+      "model": "gpt-6-luna",
+      "request_options": {
+        "temperature": false,
+        "response_format": true,
+        "reasoning_effort": true,
+        "verbosity": false
+      }
+    },
     "gpt-5-mini": {
       "name": "gpt-5-mini",
       "provider": "openai-compatible",

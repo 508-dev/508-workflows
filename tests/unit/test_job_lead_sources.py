@@ -1331,7 +1331,10 @@ def test_classifier_falls_back_without_second_llm_call_after_provider_failure() 
     assert classification.method == "heuristic"
     assert classification.is_contractor_friendly is True
     assert client.parse_kwargs is not None
-    assert client.parse_kwargs["temperature"] == 0
+    assert client.parse_kwargs["model"] == "gpt-6-luna"
+    assert client.parse_kwargs["reasoning_effort"] == "none"
+    assert client.parse_kwargs["max_completion_tokens"] == 700
+    assert "temperature" not in client.parse_kwargs
     assert client.chat_create_calls == 0
 
 

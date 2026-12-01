@@ -9,6 +9,9 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+DEFAULT_OPENAI_MODEL = "gpt-6.1-terra"
+DEFAULT_OPENAI_FALLBACK_MODEL = "gpt-6-luna"
+
 logger = logging.getLogger(__name__)
 
 _EMPTY_MODEL_PROFILES: dict[str, Any] = {
