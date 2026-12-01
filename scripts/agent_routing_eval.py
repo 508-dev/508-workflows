@@ -26,6 +26,7 @@ from five08.agent.routing import (
     request_decision,
 )
 from five08.discord_bot.cogs.agent import AgentCog
+from five08.llm import ProviderModel
 from five08.tls import default_ca_bundle_path
 
 DEFAULT_CORPUS = (
@@ -76,9 +77,8 @@ def request_json(url: str, body: dict, api_key: str) -> dict:
 def request_chat(
     model: str, message: str, api_key: str, *, direct_openai: bool = False
 ) -> dict:
-    body = {
-        "model": model,
-        "messages": [
+    body = ProviderModel.openai_compatible(model=model).chat_completion_kwargs(
+        messages=[
             {
                 "role": "system",
                 "content": f"{ROUTING_INSTRUCTIONS} Select one route and return its "
@@ -86,9 +86,10 @@ def request_chat(
             },
             {"role": "user", "content": json.dumps({"discord_message": message})},
         ],
-        "temperature": 0,
-        "max_tokens": 64,
-        "response_format": {
+        temperature=0,
+        max_tokens=64,
+        reasoning_effort="minimal",
+        response_format={
             "type": "json_schema",
             "json_schema": {
                 "name": "discord_mention_route",
@@ -96,7 +97,7 @@ def request_chat(
                 "schema": ChatRoutingAnswer.model_json_schema(),
             },
         },
-    }
+    )
     if direct_openai:
         return request_json(OPENAI_CHAT_URL, body, api_key)
     body["provider"] = {"require_parameters": True}

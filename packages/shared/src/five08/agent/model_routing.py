@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
+from five08.model_catalog import DEFAULT_OPENAI_FALLBACK_MODEL
 from five08.agent.models import AgentModelSelection, ModelTier
 
-DEFAULT_AGENT_MODEL = "gpt-4.1-mini"
+DEFAULT_AGENT_MODEL = DEFAULT_OPENAI_FALLBACK_MODEL
 DEFAULT_FIREWORKS_PLANNER_MODEL = "accounts/fireworks/models/kimi-k2p6"
 DEFAULT_BIFROST_FIREWORKS_PLANNER_MODEL = f"fireworks/{DEFAULT_FIREWORKS_PLANNER_MODEL}"
 DEFAULT_FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1"

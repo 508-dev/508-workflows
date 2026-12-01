@@ -27,9 +27,11 @@ from five08.job_leads import (
     update_existing_job_lead,
     upsert_job_lead,
 )
+from five08.model_catalog import DEFAULT_OPENAI_FALLBACK_MODEL
 from five08.openai_fallback import (
     FallbackOpenAIClient,
     build_openai_compatible_provider_attempts,
+    completion_kwargs_for_model,
 )
 from five08.settings import SharedSettings
 
@@ -198,7 +200,7 @@ def himalayas_job_is_open(source_url: str, *, timeout_seconds: float = 15.0) -> 
         raise
 
 
-DEFAULT_JOB_LEAD_CLASSIFIER_MODEL = "gpt-4.1-mini"
+DEFAULT_JOB_LEAD_CLASSIFIER_MODEL = DEFAULT_OPENAI_FALLBACK_MODEL
 
 _OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
 _DECISION_MIN_PROBABILITY = 0.90
@@ -863,7 +865,7 @@ class JobLeadClassifier:
         )
 
     @staticmethod
-    def _messages(comment_text: str) -> list[dict[str, str]]:
+    def _messages(comment_text: str) -> list[dict[str, Any]]:
         return [
             {
                 "role": "system",
@@ -881,7 +883,8 @@ class JobLeadClassifier:
                     "consulting, fractional, part-time, full-time, b2b-contracting, "
                     "remote. Also return the best application URL and direct contact "
                     "email copied exactly from the post, or null when absent. Prefer a "
-                    "role-specific application page over a company homepage."
+                    "role-specific application page over a company homepage. "
+                    f"Choose posting_type using these definitions: {json.dumps(_DECISION_CRITERIA)}"
                 ),
             },
             {
@@ -901,14 +904,19 @@ class JobLeadClassifier:
         client = self.client
         if client is None:
             raise RuntimeError("Job lead LLM client is unavailable")
-        messages = self._messages(comment_text)
+        model = _classifier_model(self.settings)
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": self._messages(comment_text),
+            "max_tokens": 700,
+            "temperature": 0,
+        }
+        if not isinstance(client, FallbackOpenAIClient):
+            kwargs = completion_kwargs_for_model(kwargs, model)
         if _supports_structured_output(client):
             response = client.beta.chat.completions.parse(
-                model=_classifier_model(self.settings),
-                messages=messages,
+                **kwargs,
                 response_format=JobLeadLLMClassificationResponse,
-                max_tokens=700,
-                temperature=0,
             )
             parsed_model = _parsed_message_model(response)
             if parsed_model is None:
@@ -916,11 +924,8 @@ class JobLeadClassifier:
             return _classification_from_llm_response(parsed_model, comment_text)
 
         response = client.chat.completions.create(
-            model=_classifier_model(self.settings),
-            messages=messages,
+            **kwargs,
             response_format={"type": "json_object"},
-            max_tokens=700,
-            temperature=0,
         )
         raw_content = self._coerce_message_content_to_text(
             _first_message_content(response)

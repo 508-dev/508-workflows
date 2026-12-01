@@ -191,7 +191,7 @@ def test_extract_normalizes_required_skills() -> None:
     assert result.seniority == "senior"
     assert result.title == "Backend Engineer"
     create_kwargs = mock_client.chat.completions.create.call_args.kwargs
-    assert create_kwargs["model"] == "gpt-5-mini"
+    assert create_kwargs["model"] == "gpt-6.1-terra"
     assert create_kwargs["response_format"] == {"type": "json_object"}
     assert "temperature" not in create_kwargs
 
@@ -487,7 +487,7 @@ def test_rerank_shortlisted_candidates_parses_structured_response() -> None:
         )
     ]
     create_kwargs = mock_client.chat.completions.create.call_args.kwargs
-    assert create_kwargs["model"] == "gpt-5-mini"
+    assert create_kwargs["model"] == "gpt-6.1-terra"
     assert create_kwargs["response_format"] == {"type": "json_object"}
     assert "temperature" not in create_kwargs
 

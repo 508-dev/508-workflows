@@ -19,6 +19,7 @@ from curl_cffi import CurlOpt, requests as curl_requests
 from curl_cffi.requests import BrowserTypeLiteral, RequestsError
 from psycopg import connect
 
+from five08.model_catalog import DEFAULT_OPENAI_MODEL
 from five08.clients.espo import EspoAPIError, EspoClient
 from five08.crm_normalization import (
     ROLE_NORMALIZATION_MAP,
@@ -255,7 +256,7 @@ class ResumeProcessorConfig:
     espo_api_key: str
     openai_api_key: str | None = None
     openai_base_url: str | None = None
-    resume_model: str = "gpt-5-mini"
+    resume_model: str = DEFAULT_OPENAI_MODEL
     resume_extractor_max_tokens: int = 2000
     allowed_file_extensions: set[str] = field(
         default_factory=lambda: set(SUPPORTED_RESUME_FILE_EXTENSIONS)
@@ -303,7 +304,7 @@ class ResumeProcessorConfig:
             str(getattr(settings, "resolved_resume_ai_model", "")).strip()
             or str(getattr(settings, "resume_ai_model", "")).strip()
             or str(getattr(settings, "openai_model", "")).strip()
-            or "gpt-5-mini"
+            or DEFAULT_OPENAI_MODEL
         )
 
         openai_api_key = getattr(

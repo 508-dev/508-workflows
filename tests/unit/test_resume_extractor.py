@@ -1001,8 +1001,8 @@ def test_extract_preserves_raw_llm_output_on_fallback() -> None:
     assert "JSONDecodeError" in result.llm_fallback_reason
 
 
-def test_extract_uses_gpt5_chat_completion_token_parameter() -> None:
-    """Direct GPT-5 requests should use the chat-completions token parameter it supports."""
+def test_extract_uses_terra_chat_completion_options() -> None:
+    """The standalone default sends the Terra token limit and reasoning setting."""
 
     response = type(
         "Response",
@@ -1045,8 +1045,9 @@ def test_extract_uses_gpt5_chat_completion_token_parameter() -> None:
     assert kwargs["max_completion_tokens"] == 40
     assert "max_tokens" not in kwargs
     assert "temperature" not in kwargs
-    assert kwargs["reasoning_effort"] == "minimal"
-    assert kwargs["verbosity"] == "low"
+    assert kwargs["model"] == "gpt-6.1-terra"
+    assert kwargs["reasoning_effort"] == "none"
+    assert "verbosity" not in kwargs
     assert result.email == "jane@example.com"
 
 

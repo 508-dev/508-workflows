@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from five08.openai_fallback import (
     FallbackOpenAIClient,
     OpenAICompatibleProvider,
@@ -28,7 +30,7 @@ def test_bifrost_openrouter_attempts_fall_back_to_direct_openrouter() -> None:
     assert providers[0].model == "openrouter/openai/gpt-4.1-mini"
     assert providers[1].model == "openai/gpt-4.1-mini"
     assert providers[1].base_url == "https://openrouter.ai/api/v1"
-    assert providers[2].model == "gpt-4.1-mini"
+    assert providers[2].model == "gpt-6-luna"
     assert providers[2].base_url == "https://api.openai.com/v1"
 
 
@@ -64,9 +66,16 @@ def test_bifrost_fireworks_attempts_fall_back_to_direct_fireworks() -> None:
     assert providers[1].base_url == "https://api.fireworks.ai/inference/v1"
 
 
-def test_fallback_openai_client_retries_next_provider_and_rewrites_model_kwargs() -> (
-    None
-):
+@pytest.mark.parametrize(
+    ("fallback_model", "expected_options"),
+    [
+        ("gpt-4.1-mini", {"max_tokens": 20}),
+        ("gpt-6-luna", {"max_completion_tokens": 20, "reasoning_effort": "none"}),
+    ],
+)
+def test_fallback_openai_client_retries_next_provider_and_rewrites_model_kwargs(
+    fallback_model: str, expected_options: dict[str, object]
+) -> None:
     calls: list[dict[str, object]] = []
 
     class FakeCompletions:
@@ -101,7 +110,7 @@ def test_fallback_openai_client_retries_next_provider_and_rewrites_model_kwargs(
             ),
             OpenAICompatibleProvider(
                 label="openai-direct",
-                model="gpt-4.1-mini",
+                model=fallback_model,
                 api_key="direct-key",
                 base_url="https://api.openai.com/v1",
             ),
@@ -123,12 +132,11 @@ def test_fallback_openai_client_retries_next_provider_and_rewrites_model_kwargs(
     assert calls[0]["label"] == "primary-key"
     assert calls[0]["kwargs"]["model"] == "gpt-5-mini"  # type: ignore[index]
     assert calls[1]["label"] == "direct-key"
-    fallback_kwargs = calls[1]["kwargs"]
-    assert fallback_kwargs["model"] == "gpt-4.1-mini"  # type: ignore[index]
-    assert fallback_kwargs["max_tokens"] == 20  # type: ignore[index]
-    assert "max_completion_tokens" not in fallback_kwargs
-    assert "reasoning_effort" not in fallback_kwargs
-    assert "verbosity" not in fallback_kwargs
+    assert calls[1]["kwargs"] == {
+        "model": fallback_model,
+        "messages": [{"role": "user", "content": "hi"}],
+        **expected_options,
+    }
 
 
 def test_fallback_openai_client_exposes_matching_completion_operations() -> None:

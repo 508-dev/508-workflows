@@ -35,6 +35,8 @@ from five08.agent.planner import (
 )
 from five08.agent.tools import InMemoryTaskStore, ToolRegistry, ToolRuntimeConfig
 from five08.model_catalog import (
+    DEFAULT_OPENAI_FALLBACK_MODEL,
+    DEFAULT_OPENAI_MODEL,
     model_chat_completion_options,
     model_cost_per_1m,
     model_pricing_source,
@@ -777,9 +779,9 @@ def resolve_eval_model_profile(profile_id: str) -> AgentEvalModelProfile:
             api_key = direct_api_key or provider_api_key
             base_url = "https://api.openai.com/v1"
         default_model = (
-            "openai/gpt-4.1-mini"
+            f"openai/{DEFAULT_OPENAI_FALLBACK_MODEL}"
             if "openrouter.ai" in base_url.casefold()
-            else "gpt-4.1-mini"
+            else DEFAULT_OPENAI_FALLBACK_MODEL
         )
         model = _env("AGENT_EVAL_OPENAI_MODEL") or default_model
         return AgentEvalModelProfile(
@@ -802,7 +804,7 @@ def resolve_eval_model_profile(profile_id: str) -> AgentEvalModelProfile:
         )
     if normalized == "openai-direct":
         api_key = _env("OPENAI_API_KEY_DIRECT")
-        model = _env("AGENT_EVAL_OPENAI_MODEL") or "gpt-4.1-mini"
+        model = _env("AGENT_EVAL_OPENAI_MODEL") or DEFAULT_OPENAI_FALLBACK_MODEL
         return AgentEvalModelProfile(
             id="openai-direct",
             label="OpenAI direct",
@@ -843,7 +845,7 @@ def resolve_eval_model_profile(profile_id: str) -> AgentEvalModelProfile:
         )
     if normalized == "openrouter":
         api_key = _env("OPENROUTER_API_KEY")
-        model = _env("AGENT_EVAL_OPENROUTER_MODEL") or "openai/gpt-5-mini"
+        model = _env("AGENT_EVAL_OPENROUTER_MODEL") or f"openai/{DEFAULT_OPENAI_MODEL}"
         tier = AgentTierModelConfig(
             model=model,
             base_url="https://openrouter.ai/api/v1",

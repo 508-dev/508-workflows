@@ -189,15 +189,16 @@ def test_live_planner_eval_uses_provider_response(
     assert report.mode == "live_planner"
     assert report.summary["passed"] == 1
     assert report.metrics["parse_success_rate"] == 1.0
-    assert report.metrics["estimated_cost_usd"] == 0.000072
+    assert report.metrics["estimated_cost_usd"] == 0.00002
     assert calls
     kwargs = calls[0]["kwargs"]
     assert isinstance(kwargs, dict)
     payload = kwargs["json"]
     assert isinstance(payload, dict)
-    assert payload["model"] == "gpt-4.1-mini"
-    assert payload["max_tokens"] == 1200
-    assert payload["temperature"] == 0
+    assert payload["model"] == "gpt-6-luna"
+    assert payload["max_completion_tokens"] == 1200
+    assert payload["reasoning_effort"] == "none"
+    assert "temperature" not in payload
     assert (tmp_path / "observed.live_planner.canonical.openai-direct.json").exists()
 
 
@@ -930,7 +931,7 @@ def test_eval_primary_profile_uses_openai_compatible_env(
     profile = resolve_eval_model_profile("primary")
 
     assert profile.live_base_url == "https://openrouter.ai/api/v1"
-    assert profile.live_model == "openai/gpt-4.1-mini"
+    assert profile.live_model == "openai/gpt-6-luna"
 
     monkeypatch.setenv("OPENAI_API_KEY_DIRECT", "direct-key")
     profile = resolve_eval_model_profile("primary")

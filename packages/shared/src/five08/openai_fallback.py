@@ -11,7 +11,10 @@ from urllib.parse import urlparse
 
 from pydantic import ValidationError
 
-from five08.model_catalog import model_chat_completion_options
+from five08.model_catalog import (
+    DEFAULT_OPENAI_FALLBACK_MODEL,
+    model_chat_completion_options,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +71,7 @@ class FallbackOpenAIClient:
 
         last_error: Exception | None = None
         for index, provider in enumerate(self.providers):
-            request_kwargs = _completion_kwargs_for_model(kwargs, provider.model)
+            request_kwargs = completion_kwargs_for_model(kwargs, provider.model)
             try:
                 response = _resolve_operation(
                     self._client_for(provider),
@@ -189,7 +192,7 @@ def build_openai_compatible_provider_attempts(
         fallback_openrouter_model = (
             _clean(openrouter_model)
             or _openrouter_model_from_primary(primary_model_value)
-            or "openai/gpt-4.1-mini"
+            or f"openai/{DEFAULT_OPENAI_FALLBACK_MODEL}"
         )
         _append_provider(
             attempts,
@@ -206,7 +209,7 @@ def build_openai_compatible_provider_attempts(
         direct_openai_model = (
             _clean(openai_direct_model)
             or _openai_model_from_primary(primary_model_value)
-            or "gpt-4.1-mini"
+            or DEFAULT_OPENAI_FALLBACK_MODEL
         )
         _append_provider(
             attempts,
@@ -269,7 +272,7 @@ def _direct_provider_for_bifrost_model(
             model=(
                 _clean(openrouter_model)
                 or _strip_provider_prefix(model, "openrouter")
-                or "openai/gpt-4.1-mini"
+                or f"openai/{DEFAULT_OPENAI_FALLBACK_MODEL}"
             ),
             api_key=str(openrouter_api_key).strip(),
             base_url=DEFAULT_OPENROUTER_BASE_URL,
@@ -281,7 +284,7 @@ def _direct_provider_for_bifrost_model(
             model=(
                 _clean(openai_direct_model)
                 or _openai_model_from_primary(model)
-                or "gpt-4.1-mini"
+                or DEFAULT_OPENAI_FALLBACK_MODEL
             ),
             api_key=str(openai_direct_api_key).strip(),
             base_url=_clean(openai_direct_base_url) or DEFAULT_OPENAI_BASE_URL,
@@ -289,7 +292,7 @@ def _direct_provider_for_bifrost_model(
     return None
 
 
-def _completion_kwargs_for_model(
+def completion_kwargs_for_model(
     kwargs: dict[str, Any],
     model: str,
 ) -> dict[str, Any]:
@@ -310,6 +313,12 @@ def _completion_kwargs_for_model(
         adjusted.pop("reasoning_effort", None)
         adjusted.pop("verbosity", None)
 
+    if effort := model_options.get("reasoning_effort"):
+        adjusted["reasoning_effort"] = effort
+    if max_tokens_parameter == "max_completion_tokens" and not model_options.get(
+        "verbosity"
+    ):
+        adjusted.pop("verbosity", None)
     if not model_options.get("supports_temperature", True):
         adjusted.pop("temperature", None)
     return adjusted

@@ -9,6 +9,7 @@ from typing import Any, Mapping
 from urllib.parse import parse_qs, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from five08.model_catalog import DEFAULT_OPENAI_MODEL
 from five08.crm_normalization import (
     infer_timezone_from_location as shared_infer_timezone_from_location,
     normalized_website_identity_key as shared_normalized_website_identity_key,
@@ -1910,15 +1911,13 @@ class ResumeProfileExtractor:
         *,
         api_key: str | None,
         base_url: str | None = None,
-        model: str = "gpt-5-mini",
+        model: str = DEFAULT_OPENAI_MODEL,
         max_tokens: int = 2000,
         snippet_chars: int = 12000,
         timeout_seconds: float | None = None,
         provider_attempts: tuple[OpenAICompatibleProvider, ...] | None = None,
     ) -> None:
-        self.model = model.strip() if model else "gpt-5-mini"
-        if not self.model:
-            self.model = "gpt-5-mini"
+        self.model = (model or "").strip() or DEFAULT_OPENAI_MODEL
         self.base_url = (base_url or "").strip()
         self.max_tokens = max(1, max_tokens)
         self.snippet_chars = max(1000, snippet_chars)

@@ -83,10 +83,10 @@ useful for local no-key debugging, but it is not the main PR gate.
 
 Built-in profiles:
 
-- `primary`: `OPENAI_API_KEY` with `OPENAI_BASE_URL` when a custom provider is configured; otherwise `OPENAI_API_KEY_DIRECT` or `OPENAI_API_KEY` against direct OpenAI. Defaults to `openai/gpt-4.1-mini` for OpenRouter and `gpt-4.1-mini` otherwise
-- `openai-direct`: `OPENAI_API_KEY_DIRECT`, default model `gpt-4.1-mini`
+- `primary`: `OPENAI_API_KEY` with `OPENAI_BASE_URL` when a custom provider is configured; otherwise `OPENAI_API_KEY_DIRECT` or `OPENAI_API_KEY` against direct OpenAI. Defaults to `openai/gpt-6-luna` for OpenRouter and `gpt-6-luna` otherwise
+- `openai-direct`: `OPENAI_API_KEY_DIRECT`, default model `gpt-6-luna`
 - `fireworks-kimi`: `FIREWORKS_API_KEY`, default model `accounts/fireworks/models/kimi-k2p6`
-- `openrouter`: `OPENROUTER_API_KEY`, default model `openai/gpt-5-mini`
+- `openrouter`: `OPENROUTER_API_KEY`, default model `openai/gpt-6.1-terra`
 - `anthropic`: `ANTHROPIC_API_KEY`, native Messages API for live planner evals
 
 Optional model override env vars:

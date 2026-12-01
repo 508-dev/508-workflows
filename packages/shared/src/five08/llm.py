@@ -10,7 +10,7 @@ from importlib import resources
 from typing import Any, Mapping, TypedDict
 from urllib.parse import urlparse
 
-from five08.model_catalog import model_chat_completion_options
+from five08.model_catalog import DEFAULT_OPENAI_MODEL, model_chat_completion_options
 
 logger = logging.getLogger(__name__)
 
@@ -233,7 +233,7 @@ def _has_provider_prefix(model: str) -> bool:
 
 
 def _resolve_openrouter_model(model: str, base_url: str | None) -> str:
-    candidate = model.strip() or "gpt-5-mini"
+    candidate = model.strip() or DEFAULT_OPENAI_MODEL
     if _has_provider_prefix(candidate):
         return candidate
 

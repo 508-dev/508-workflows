@@ -347,7 +347,7 @@ Agent gateway:
   extraction, semantic evidence selection, and grounded synthesis. Deterministic
   extraction plus keyword and typo-tolerant recall remain available when the
   model is disabled or unavailable.
-- `KNOWLEDGE_RESEARCH_MODEL` (default `gpt-4.1-mini`) runs admin research on
+- `KNOWLEDGE_RESEARCH_MODEL` (default `gpt-6-luna`) runs admin research on
   direct OpenAI. The backend uses `OPENAI_DIRECT_API_KEY` or its alias
   `OPENAI_API_KEY_DIRECT`. It can also use `OPENAI_API_KEY` if the primary
   endpoint is direct OpenAI. Without a direct key, research uses deterministic

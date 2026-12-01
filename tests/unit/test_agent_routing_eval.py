@@ -97,7 +97,7 @@ def test_chat_baseline_matches_route_contract_and_handles_abstention(
         ]
     )
     monkeypatch.setattr(routing.requests, "post", post)
-    model = "openai/gpt-4.1-mini"
+    model = "openai/gpt-6-luna"
 
     report = routing.run_comparison(
         selected, [], "fake-key", 0.85, chat_models=(model,)
@@ -113,6 +113,9 @@ def test_chat_baseline_matches_route_contract_and_handles_abstention(
     assert post.call_args_list[0].args == (routing.CHAT_URL,)
     request = post.call_args_list[0].kwargs["json"]
     assert request["model"] == model
+    assert request["max_completion_tokens"] == 64
+    assert request["reasoning_effort"] == "none"
+    assert "temperature" not in request
     schema = request["response_format"]["json_schema"]["schema"]
     assert set(schema["properties"]["choice"]["enum"]) == set(routing.ROUTES)
     assert selected[0].message in request["messages"][1]["content"]
@@ -123,12 +126,12 @@ def test_direct_openai_chat_uses_its_own_endpoint(monkeypatch) -> None:
     monkeypatch.setattr(routing.requests, "post", post)
 
     routing.request_chat(
-        "gpt-4.1-mini", "Find React jobs", "fake-key", direct_openai=True
+        "gpt-6-luna", "Find React jobs", "fake-key", direct_openai=True
     )
 
     assert post.call_args.args == (routing.OPENAI_CHAT_URL,)
     assert "provider" not in post.call_args.kwargs["json"]
-    assert post.call_args.kwargs["json"]["model"] == "gpt-4.1-mini"
+    assert post.call_args.kwargs["json"]["model"] == "gpt-6-luna"
 
 
 def test_direct_openai_run_rejects_openrouter_models(monkeypatch) -> None:

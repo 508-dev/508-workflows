@@ -151,7 +151,7 @@ To compare a chat classifier with a decision model on the same corpus, repeat
 ```bash
 uv run --locked python scripts/agent_routing_eval.py --live \
   --model typesafe/jev-1.14 \
-  --chat-model openai/gpt-4.1-mini \
+  --chat-model openai/gpt-6-luna \
   --chat-model moonshotai/kimi-k2.6
 ```
 
@@ -164,12 +164,12 @@ measures workflow drafting and can use the configured provider directly.
 See the [chat baseline comparison](../tests/evals/discord-agent/artifacts/mention-chat-baselines-2026-11-19/README.md)
 for the repeat Jev result and the Kimi K2.6 and direct GPT-4.1 mini metrics.
 
-To benchmark GPT-4.1 mini against the direct OpenAI endpoint, run it
+To benchmark GPT-6 Luna against the direct OpenAI endpoint, run it
 separately with `OPENAI_API_KEY` configured:
 
 ```bash
 uv run --locked python scripts/agent_routing_eval.py --live \
-  --openai-chat-model gpt-4.1-mini
+  --openai-chat-model gpt-6-luna
 ```
 
 Direct OpenAI returns token usage. The comparison estimates its cost from
