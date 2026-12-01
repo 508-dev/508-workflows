@@ -71,7 +71,7 @@ class FallbackOpenAIClient:
 
         last_error: Exception | None = None
         for index, provider in enumerate(self.providers):
-            request_kwargs = _completion_kwargs_for_model(kwargs, provider.model)
+            request_kwargs = completion_kwargs_for_model(kwargs, provider.model)
             try:
                 response = _resolve_operation(
                     self._client_for(provider),
@@ -292,7 +292,7 @@ def _direct_provider_for_bifrost_model(
     return None
 
 
-def _completion_kwargs_for_model(
+def completion_kwargs_for_model(
     kwargs: dict[str, Any],
     model: str,
 ) -> dict[str, Any]:

@@ -27,11 +27,11 @@ from five08.job_leads import (
     update_existing_job_lead,
     upsert_job_lead,
 )
-from five08.llm import ProviderModel
 from five08.model_catalog import DEFAULT_OPENAI_FALLBACK_MODEL
 from five08.openai_fallback import (
     FallbackOpenAIClient,
     build_openai_compatible_provider_attempts,
+    completion_kwargs_for_model,
 )
 from five08.settings import SharedSettings
 
@@ -904,13 +904,15 @@ class JobLeadClassifier:
         client = self.client
         if client is None:
             raise RuntimeError("Job lead LLM client is unavailable")
-        model = ProviderModel.openai_compatible(model=_classifier_model(self.settings))
-        kwargs = model.chat_completion_kwargs(
-            messages=self._messages(comment_text),
-            max_tokens=700,
-            temperature=0,
-            reasoning_effort="minimal",
-        )
+        model = _classifier_model(self.settings)
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": self._messages(comment_text),
+            "max_tokens": 700,
+            "temperature": 0,
+        }
+        if not isinstance(client, FallbackOpenAIClient):
+            kwargs = completion_kwargs_for_model(kwargs, model)
         if _supports_structured_output(client):
             response = client.beta.chat.completions.parse(
                 **kwargs,
