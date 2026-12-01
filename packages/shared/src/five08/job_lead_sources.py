@@ -883,7 +883,8 @@ class JobLeadClassifier:
                     "consulting, fractional, part-time, full-time, b2b-contracting, "
                     "remote. Also return the best application URL and direct contact "
                     "email copied exactly from the post, or null when absent. Prefer a "
-                    "role-specific application page over a company homepage."
+                    "role-specific application page over a company homepage. "
+                    f"Choose posting_type using these definitions: {json.dumps(_DECISION_CRITERIA)}"
                 ),
             },
             {
