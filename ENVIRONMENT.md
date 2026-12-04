@@ -208,7 +208,8 @@ Pydantic import errors.
 
 ## Authentik SSO Provisioning
 
-- `/onboard-create-sso-user` and `/onboard-create-user-accounts` require `AUTHENTIK_API_BASE_URL` and `AUTHENTIK_API_TOKEN`.
+- `/onboard-create-sso-user`, `/onboard-create-user-accounts`, and `/reset-sso-password` require `AUTHENTIK_API_BASE_URL` and `AUTHENTIK_API_TOKEN`.
+- `/reset-sso-password` requires an HTTPS Authentik URL, a token with Authentik password-reset permission, and the co-op server's `DISCORD_SERVER_ID`.
 - `Optional`: `AUTHENTIK_API_TIMEOUT_SECONDS` (default: `20.0`)
 - `Optional`: `AUTHENTIK_RECOVERY_EMAIL_STAGE_ID` (when unset, the bot resolves by name)
 - `Optional`: `AUTHENTIK_RECOVERY_EMAIL_STAGE_NAME` (default: `default-recovery-email`)

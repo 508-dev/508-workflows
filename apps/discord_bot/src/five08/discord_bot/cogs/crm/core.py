@@ -13,6 +13,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 import re
+import secrets
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -88,6 +89,7 @@ MEMBER_AGREEMENT_SIGNED_AT_FIELD = "cMemberAgreementSignedAt"
 ONBOARDING_STATUS_FIELD = "cOnboardingState"
 ONBOARDER_FIELD = "cOnboarder"
 SSO_ID_FIELD = "cSsoID"
+SSO_PASSWORD_RESET_ACTION = "crm.reset_sso_password"
 _DISCORD_ROLES_PROTECTED_FROM_APPLY: frozenset[str] = frozenset(
     {"Member", "Admin", "Steering Committee", "Workflows Engineer"}
 )
@@ -3587,6 +3589,7 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
         self._resume_profile_cache: (
             tuple[tuple[int, str], ResumeExtractedProfile] | None
         ) = None
+        self._sso_password_resets_in_progress: set[str] = set()
         self._init_audit_logger()
 
     @staticmethod
@@ -8017,6 +8020,64 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
 
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
+    @staticmethod
+    async def _find_matching_sso_user(
+        client: AuthentikClient, *, username: str, email: str
+    ) -> dict[str, Any] | None:
+        matches = await asyncio.to_thread(
+            client.find_users_by_username_or_email, username=username, email=email
+        )
+        if len(matches) > 1:
+            raise ValueError(
+                "Multiple Authentik users matched this CRM contact. "
+                "Resolve the duplicate manually before linking."
+            )
+        return matches[0] if matches else None
+
+    async def _create_sso_user_with_reconciliation(
+        self, client: AuthentikClient, *, username: str, email: str, name: str
+    ) -> tuple[dict[str, Any], bool]:
+        try:
+            user = await asyncio.to_thread(
+                client.create_user, username=username, name=name, email=email
+            )
+        except AuthentikAPIError:
+            logger.warning(
+                "Authentik create_user failed username=%s status=%s; checking for a matching user",
+                username,
+                client.status_code,
+            )
+            match = await self._find_matching_sso_user(
+                client, username=username, email=email
+            )
+            if match is None:
+                raise
+            return match, False
+        return user, True
+
+    async def _resolve_sso_recovery_email_stage(self, client: AuthentikClient) -> str:
+        return await asyncio.to_thread(
+            client.resolve_email_stage_id,
+            stage_id=self._contact_text_value(
+                settings.authentik_recovery_email_stage_id
+            ),
+            stage_name=(
+                self._contact_text_value(settings.authentik_recovery_email_stage_name)
+                or "default-recovery-email"
+            ),
+        )
+
+    async def _write_crm_sso_id(
+        self, contact: dict[str, Any], contact_id: str, user_id: int
+    ) -> None:
+        await asyncio.to_thread(
+            self.espo_api.request,
+            "PUT",
+            f"Contact/{contact_id}",
+            {SSO_ID_FIELD: str(user_id)},
+        )
+        contact[SSO_ID_FIELD] = str(user_id)
+
     async def _execute_sso_user_provisioning(
         self,
         *,
@@ -8031,7 +8092,6 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
         username, email = self._resolve_sso_identity_for_contact(contact)
         client = self._authentik_client()
 
-        created_user: dict[str, Any] | None = None
         user: dict[str, Any]
         user_id: int
         crm_updated = False
@@ -8049,86 +8109,25 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
                 expected_email=email,
             )
         else:
-            matches = await asyncio.to_thread(
-                client.find_users_by_username_or_email,
-                username=username,
-                email=email,
+            match = await self._find_matching_sso_user(
+                client, username=username, email=email
             )
-            if len(matches) > 1:
-                raise ValueError(
-                    "Multiple Authentik users matched this CRM contact. "
-                    "Resolve the duplicate manually before linking."
-                )
-
-            if matches:
-                user = matches[0]
+            if match is not None:
                 user_id = self._validate_authentik_user_for_contact(
-                    user,
+                    match,
                     expected_username=username,
                     expected_email=email,
                 )
             else:
-                configured_stage_id = self._contact_text_value(
-                    settings.authentik_recovery_email_stage_id
+                recovery_email_stage_id = await self._resolve_sso_recovery_email_stage(
+                    client
                 )
-                configured_stage_name = (
-                    self._contact_text_value(
-                        settings.authentik_recovery_email_stage_name
-                    )
-                    or "default-recovery-email"
+                user, freshly_created = await self._create_sso_user_with_reconciliation(
+                    client, username=username, email=email, name=contact_name
                 )
-                logger.debug(
-                    "create_sso_user resolving recovery stage contact_id=%s username=%s override_present=%s stage_name=%s",
-                    contact_id,
-                    username,
-                    bool(configured_stage_id),
-                    configured_stage_name,
-                )
-                recovery_email_stage_id = await asyncio.to_thread(
-                    client.resolve_email_stage_id,
-                    stage_id=configured_stage_id,
-                    stage_name=configured_stage_name,
-                )
-                logger.debug(
-                    "create_sso_user resolved recovery stage contact_id=%s username=%s stage_id=%s",
-                    contact_id,
-                    username,
-                    recovery_email_stage_id,
-                )
-                try:
-                    created_user = await asyncio.to_thread(
-                        client.create_user,
-                        username=username,
-                        name=contact_name,
-                        email=email,
-                    )
-                    created = True
-                    freshly_created = True
-                except AuthentikAPIError as exc:
-                    logger.warning(
-                        "create_sso_user create_user failed contact_id=%s username=%s status=%s error=%s; checking for reconciled user",
-                        contact_id,
-                        username,
-                        client.status_code,
-                        exc,
-                    )
-                    reconciled_matches = await asyncio.to_thread(
-                        client.find_users_by_username_or_email,
-                        username=username,
-                        email=email,
-                    )
-                    if len(reconciled_matches) > 1:
-                        raise ValueError(
-                            "Multiple Authentik users matched this CRM contact after "
-                            "the create attempt. Resolve the duplicate manually "
-                            "before linking."
-                        ) from exc
-                    if not reconciled_matches:
-                        raise
-                    created_user = reconciled_matches[0]
-                    recovered_existing_after_create_error = True
+                created = freshly_created
+                recovered_existing_after_create_error = not freshly_created
 
-                user = created_user
                 try:
                     user_id = self._validate_authentik_user_for_contact(
                         user,
@@ -8169,12 +8168,7 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
                         )
 
             try:
-                await asyncio.to_thread(
-                    self.espo_api.request,
-                    "PUT",
-                    f"Contact/{contact_id}",
-                    {SSO_ID_FIELD: str(user_id)},
-                )
+                await self._write_crm_sso_id(contact, contact_id, user_id)
             except EspoAPIError as exc:
                 if freshly_created or recovered_existing_after_create_error:
                     partial_success = (
@@ -8189,7 +8183,6 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
                     ) from exc
                 raise
             crm_updated = True
-            contact[SSO_ID_FIELD] = str(user_id)
 
         return SSOProvisioningResult(
             contact_id=contact_id,
@@ -9252,6 +9245,288 @@ class CRMCog(DiscordAuditCogMixin, commands.Cog):
                 "❌ An unexpected error occurred while marking ID verification.",
                 ephemeral=True,
             )
+
+    async def _find_sso_password_reset_contact(
+        self, search_term: str
+    ) -> dict[str, Any]:
+        term = search_term.strip()
+        if not term or any(char.isspace() for char in term):
+            raise ValueError(
+                "Enter a CRM contact ID, Discord mention, email, or 508 username."
+            )
+
+        if self._is_hex_string(term):
+            contact = await asyncio.to_thread(self.espo_api.get_contact, term)
+            if contact.get("id") == term:
+                return contact
+            raise ValueError("No exact CRM contact matched that ID.")
+
+        discord_id = self._extract_discord_id_from_mention(term)
+        if discord_id:
+            fields = ("cDiscordUserID",)
+            value = discord_id
+        else:
+            fields = ("emailAddress", "c508Email")
+            value = term.lower()
+            if "@" not in value:
+                value = f"{value}@{self._migadu_mailbox_domain()}"
+            elif value.count("@") != 1 or not all(value.split("@")):
+                raise ValueError("Enter a full email address or 508 username.")
+
+        response = await asyncio.to_thread(
+            self.espo_api.list_contacts,
+            {
+                "where": [
+                    {
+                        "type": "or",
+                        "value": [
+                            {"type": "equals", "attribute": field, "value": value}
+                            for field in fields
+                        ],
+                    }
+                ],
+                "maxSize": 2,
+                "select": f"id,name,emailAddress,c508Email,cDiscordUserID,{SSO_ID_FIELD}",
+            },
+        )
+        contacts = response.get("list", [])
+        if len(contacts) > 1:
+            raise ValueError(
+                "Multiple CRM contacts matched. Run the command with the CRM contact ID."
+            )
+        if contacts and any(
+            str(contacts[0].get(field) or "").strip().lower() == value
+            for field in fields
+        ):
+            return contacts[0]
+        raise ValueError("No exact CRM contact matched that input.")
+
+    async def _reset_sso_password_for_contact(
+        self,
+        interaction: discord.Interaction,
+        *,
+        contact: dict[str, Any],
+        contact_id: str,
+        username: str,
+        email: str,
+    ) -> None:
+        client = self._authentik_client()
+        if urlsplit(client.base_url).scheme != "https":
+            raise ValueError(
+                "Set AUTHENTIK_API_BASE_URL to an HTTPS URL to reset passwords."
+            )
+
+        linked_id = self._crm_sso_id(contact)
+        user = None
+        created = False
+        if linked_id is not None:
+            try:
+                user = await asyncio.to_thread(client.get_user, linked_id)
+            except AuthentikAPIError:
+                if client.status_code != 404:
+                    raise
+            else:
+                if self._authentik_user_pk(user) != linked_id:
+                    raise ValueError(
+                        "Authentik returned the wrong ID for the linked account."
+                    )
+        if user is None:
+            user = await self._find_matching_sso_user(
+                client, username=username, email=email
+            )
+        if user is None:
+            user, created = await self._create_sso_user_with_reconciliation(
+                client,
+                username=username,
+                email=email,
+                name=self._contact_text_value(contact.get("name")) or username,
+            )
+
+        try:
+            user_id = self._validate_authentik_user_for_contact(
+                user, expected_username=username, expected_email=email
+            )
+            if user_id <= 0 or user.get("is_superuser") is not False:
+                raise ValueError(
+                    "Could not verify the Authentik account's identity and privileges."
+                )
+            if user.get("is_active") is not True:
+                raise ValueError(
+                    "The Authentik account is inactive or its active status is unknown."
+                )
+            if user.get("type") not in ("internal", "external"):
+                raise ValueError("Password resets require a human Authentik account.")
+        except ValueError as exc:
+            if created:
+                raise ValueError(
+                    f"Created the SSO account, but validation failed. {exc}"
+                ) from exc
+            raise
+
+        display_username = self._sanitize_error_message_for_discord(
+            username, max_length=150
+        )
+        account_outcome = "Created" if created else "Found"
+        lines = [
+            f"{account_outcome} SSO account `{display_username}` (ID `{user_id}`)."
+        ]
+        password = secrets.token_urlsafe(24)
+        try:
+            await asyncio.to_thread(
+                client.set_user_password, user_id=user_id, password=password
+            )
+        except Exception:
+            status = client.status_code
+            password_outcome = "unconfirmed"
+            if status is not None and 300 <= status < 500 and status != 408:
+                password_outcome = "rejected"
+                lines.append(f"Authentik rejected the password change (HTTP {status}).")
+            else:
+                lines.append("Could not confirm the password change in Authentik.")
+        else:
+            password_outcome = "set"
+            lines.append(f"Temporary password: `{password}`")
+            lines.append("The user should change this password after signing in.")
+
+        recovery_outcome = "skipped"
+        if created:
+            try:
+                stage_id = await self._resolve_sso_recovery_email_stage(client)
+                await asyncio.to_thread(
+                    client.send_recovery_email, user_id=user_id, email_stage=stage_id
+                )
+            except Exception:
+                recovery_outcome = "failed"
+                lines.append(
+                    "Could not confirm that Authentik sent the recovery email."
+                )
+            else:
+                recovery_outcome = "sent"
+                lines.append("Authentik sent the recovery email.")
+
+        crm_outcome = "already_linked"
+        if linked_id != user_id:
+            try:
+                await self._write_crm_sso_id(contact, contact_id, user_id)
+            except Exception:
+                crm_outcome = "failed"
+                lines.append("Could not confirm the Authentik ID update in CRM.")
+            else:
+                crm_outcome = "linked"
+                lines.append("Linked the Authentik account in CRM.")
+
+        reply_delivered = False
+        try:
+            await interaction.followup.send(
+                "\n".join(lines),
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            reply_delivered = True
+        except Exception:
+            logger.warning(
+                "Could not deliver SSO password reset reply contact_id=%s user_id=%s",
+                contact_id,
+                user_id,
+            )
+            if password_outcome == "set":
+                try:
+                    await interaction.followup.send(
+                        "The password was set, but Discord could not confirm delivery of the private reply. "
+                        "Run the command again if you did not receive the password.",
+                        ephemeral=True,
+                    )
+                except discord.DiscordException:
+                    pass
+        finally:
+            self._audit_command_safe(
+                interaction=interaction,
+                action=SSO_PASSWORD_RESET_ACTION,
+                result=(
+                    "success"
+                    if reply_delivered
+                    and password_outcome == "set"
+                    and "failed" not in (recovery_outcome, crm_outcome)
+                    else "error"
+                ),
+                resource_type="crm_contact",
+                resource_id=contact_id,
+                metadata={
+                    "sso_user_id": user_id,
+                    "created": created,
+                    "password_outcome": password_outcome,
+                    "recovery_email_outcome": recovery_outcome,
+                    "crm_outcome": crm_outcome,
+                    "reply_delivered": reply_delivered,
+                },
+            )
+
+    @app_commands.command(
+        name="reset-sso-password",
+        description="Reset an Authentik password or create a missing SSO account.",
+    )
+    @app_commands.describe(
+        search_term="CRM contact ID, Discord mention, exact email, or 508 username."
+    )
+    @require_role("Admin")
+    async def reset_sso_password(
+        self, interaction: discord.Interaction, search_term: str
+    ) -> None:
+        guild_id = str(settings.discord_server_id or "").strip()
+        if not guild_id or str(interaction.guild_id or "") != guild_id:
+            await interaction.response.send_message(
+                "This command is only available in the configured co-op server.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+        contact_id = None
+        try:
+            contact = await self._find_sso_password_reset_contact(search_term)
+            contact_id = self._contact_text_value(contact.get("id"))
+            if not contact_id:
+                raise ValueError("Selected contact is missing a CRM ID.")
+            username, email = self._resolve_sso_identity_for_contact(contact)
+            if username in self._sso_password_resets_in_progress:
+                raise ValueError(
+                    "A password reset for this account is already in progress."
+                )
+            self._sso_password_resets_in_progress.add(username)
+            try:
+                await self._reset_sso_password_for_contact(
+                    interaction,
+                    contact=contact,
+                    contact_id=contact_id,
+                    username=username,
+                    email=email,
+                )
+            finally:
+                self._sso_password_resets_in_progress.remove(username)
+            return
+        except ValueError as exc:
+            message = self._sanitize_error_message_for_discord(exc)
+            reason = "validation"
+        except Exception as exc:
+            logger.warning(
+                "SSO password reset stopped contact_id=%s error_type=%s",
+                contact_id,
+                type(exc).__name__,
+            )
+            message = "Could not complete the SSO password reset. Check the CRM and Authentik configuration."
+            reason = "request_failed"
+
+        self._audit_command_safe(
+            interaction=interaction,
+            action=SSO_PASSWORD_RESET_ACTION,
+            result="error",
+            resource_type="crm_contact" if contact_id else "discord_command",
+            resource_id=contact_id,
+            metadata={"reason": reason},
+        )
+        await interaction.followup.send(
+            message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
+        )
 
     @app_commands.command(
         name="onboard-create-sso-user",

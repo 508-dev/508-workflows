@@ -382,6 +382,13 @@ Type `/onboard-` in Discord to find the account provisioning commands.
   - Creates or links an ERPNext User, Employee, and Supplier for an engineer.
   - Requires Steering Committee or above, the engineer’s 508.dev email address, and their full name.
 
+- `/reset-sso-password search_term:<contact>`
+  - Requires the Admin or Owner role in the co-op server configured by `DISCORD_SERVER_ID`.
+  - Accepts a CRM contact ID, Discord mention, exact email, or 508 username. Use the contact ID if the lookup is ambiguous.
+  - Resets the matching Authentik password or creates the account if missing. The bot links the account to the CRM contact and shows the generated password only in the invoking admin's private Discord reply. The user should change it after signing in.
+  - Newly created accounts also receive the Authentik recovery email. The command reports password, recovery email, and CRM outcomes separately if a step fails.
+  - Requires an HTTPS `AUTHENTIK_API_BASE_URL` and an `AUTHENTIK_API_TOKEN` with Authentik user lookup, creation, and password-reset permissions. Uses the same recovery Email Stage configuration as `/onboard-create-sso-user`.
+
 - `/send-member-agreement`
   - Description: Send the member agreement for signature through DocuSeal.
   - Required role: Steering Committee
