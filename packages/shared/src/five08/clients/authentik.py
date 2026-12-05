@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import requests
 
@@ -97,6 +97,7 @@ class AuthentikClient:
         payload: dict[str, Any] | None = None,
     ) -> Any:
         """Send one request to the Authentik admin API."""
+        self.status_code = None
         url = f"{self.base_url}/{path.lstrip('/')}"
         response: requests.Response | None = None
         request_method = method.upper()
@@ -289,6 +290,32 @@ class AuthentikClient:
         if not isinstance(response, dict):
             raise AuthentikAPIError("API response is not a JSON object")
         return response
+
+    def set_user_password(self, *, user_id: int, password: str) -> None:
+        """Set a password without following redirects or reading response bodies."""
+        self.status_code = None
+        if urlsplit(self.base_url).scheme != "https":
+            raise AuthentikAPIError("Setting an Authentik password requires HTTPS.")
+        try:
+            response = requests.request(
+                "POST",
+                f"{self.base_url}/core/users/{user_id}/set_password/",
+                headers=self._headers(),
+                json={"password": password},
+                timeout=self.timeout_seconds,
+                verify=default_ca_bundle_path(),
+                allow_redirects=False,
+            )
+        except requests.RequestException:
+            raise AuthentikAPIError(
+                "Could not confirm the Authentik password change."
+            ) from None
+
+        self.status_code = response.status_code
+        if response.status_code != 204:
+            raise AuthentikAPIError(
+                f"Authentik password request returned status {response.status_code}."
+            )
 
     def send_recovery_email(
         self,

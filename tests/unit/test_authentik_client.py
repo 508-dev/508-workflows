@@ -3,9 +3,70 @@
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
 from five08.clients.authentik import AuthentikAPIError, AuthentikClient
 from five08.tls import default_ca_bundle_path
+
+
+def test_set_user_password_requires_a_204_and_posts_only_to_https() -> None:
+    client = AuthentikClient("https://authentik.example.com", "test-token")
+    response = Mock(status_code=204)
+    with patch(
+        "five08.clients.authentik.requests.request", return_value=response
+    ) as request:
+        client.set_user_password(user_id=42, password="generated")
+
+    request.assert_called_once_with(
+        "POST",
+        "https://authentik.example.com/api/v3/core/users/42/set_password/",
+        headers=client._headers(),
+        json={"password": "generated"},
+        timeout=20.0,
+        verify=default_ca_bundle_path(),
+        allow_redirects=False,
+    )
+    assert client.status_code == 204
+    assert not response.mock_calls
+
+
+@pytest.mark.parametrize("status", [200, 307, 400, 403, 500])
+def test_set_user_password_never_reads_response_details_or_follows_redirects(
+    status: int,
+) -> None:
+    response = Mock(status_code=status)
+    client = AuthentikClient("https://authentik.example.com", "test-token")
+    with patch(
+        "five08.clients.authentik.requests.request", return_value=response
+    ) as request:
+        with pytest.raises(AuthentikAPIError, match=f"returned status {status}"):
+            client.set_user_password(user_id=42, password="generated")
+
+    request.assert_called_once()
+    assert not response.mock_calls
+    assert client.status_code == status
+
+
+def test_set_user_password_hides_transport_error_details() -> None:
+    client = AuthentikClient("https://authentik.example.com", "test-token")
+    client.status_code = 404
+    with patch(
+        "five08.clients.authentik.requests.request",
+        side_effect=requests.Timeout("generated"),
+    ):
+        with pytest.raises(AuthentikAPIError, match="Could not confirm") as error:
+            client.set_user_password(user_id=42, password="generated")
+
+    assert "generated" not in str(error.value)
+    assert client.status_code is None
+
+
+def test_set_user_password_rejects_insecure_urls_before_sending() -> None:
+    client = AuthentikClient("http://authentik.example.com", "test-token")
+    with patch("five08.clients.authentik.requests.request") as request:
+        with pytest.raises(AuthentikAPIError, match="requires HTTPS"):
+            client.set_user_password(user_id=42, password="generated")
+    request.assert_not_called()
 
 
 def test_create_user_posts_expected_payload() -> None:
